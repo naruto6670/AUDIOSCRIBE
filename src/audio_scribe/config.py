@@ -12,9 +12,9 @@ DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs"
 DEFAULT_MODEL_CACHE_DIR = PROJECT_ROOT / "models"
 
 SUPPORTED_MODELS: list[tuple[str, str]] = [
-    ("large-v3-turbo", "large-v3-turbo（推荐，约 1.6GB，精度与速度兼顾）"),
-    ("medium", "medium（约 1.5GB，均衡）"),
-    ("small", "small（约 500MB，快速轻量）"),
+    ("large-v3-turbo", "large-v3-turbo（推荐 · 1.6GB）"),
+    ("medium", "medium（均衡 · 1.5GB）"),
+    ("small", "small（轻量 · 500MB）"),
 ]
 
 SUPPORTED_LANGUAGES: list[tuple[str, str]] = [
@@ -46,6 +46,7 @@ class AppConfig:
     use_hf_mirror: bool = True
     hf_mirror_url: str = "https://hf-mirror.com"
     show_timestamps: bool = True
+    theme: str = "light"
 
     @classmethod
     def load(cls, path: Path = DEFAULT_CONFIG_PATH) -> "AppConfig":
