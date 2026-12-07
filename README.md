@@ -10,7 +10,12 @@
 
 适合场景：无法直接下载音频的网页播客/互动音频（如 NotebookLM）、外网课程、线上会议、本地采访录音与视频字幕提取。
 
-![AudioScribe Preview](docs/preview.png)
+### 双套独立可实时切换 UI 风格
+软件内置两套完全不同气质的桌面主题，可在右上角工具栏**一键无重启切换**：
+
+| 仿 macOS（浅色 / 深色） | 原创「磁带工坊」Studio Tape（博朗硬件 × 纸本杂志风） |
+| :---: | :---: |
+| ![AudioScribe macOS](docs/preview.png) | ![AudioScribe Studio Tape](docs/preview_studio.png) |
 
 ---
 
@@ -98,7 +103,8 @@ AUDIOSCRIBE/
 ├── 启动语音转写.bat                 # Windows 双击无黑框启动脚本
 ├── 启动语音转写(调试终端).bat        # 带终端日志的启动脚本
 ├── docs/
-│   └── preview.png                 # 软件界面预览图
+│   ├── preview.png                 # 仿 macOS 界面预览图
+│   └── preview_studio.png          # 原创「磁带工坊」界面预览图
 ├── src/audio_scribe/
 │   ├── __main__.py                 # GUI 启动入口
 │   ├── config.py                   # 配置管理与 JSON 持久化
@@ -111,8 +117,10 @@ AUDIOSCRIBE/
 │   ├── exporter.py                 # FFmpeg MP3 压制与 MD/TXT/SRT 导出
 │   ├── controller.py               # Qt 业务状态机与后台线程调度
 │   └── ui/
-│       ├── level_meter.py          # 自定义 QPainter 实时音频电平条
-│       └── main_window.py          # PySide6 深色主界面（支持文件拖拽与彩色角色徽章）
+│       ├── themes.py               # 独立双主题系统（macOS 浅/深色 + 磁带工坊）
+│       ├── mac_widgets.py          # 双风格自绘控件（录音键、拨动开关、硬件状态灯）
+│       ├── level_meter.py          # 双模式电平可视化（滚动波形 / 分段硬件 LED VU 表）
+│       └── main_window.py          # PySide6 双栏主界面（支持文件拖拽与实时换肤）
 └── tests/                          # 单元测试套件（pytest）
 ```
 

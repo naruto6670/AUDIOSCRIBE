@@ -30,6 +30,12 @@ SUPPORTED_SPEAKER_COUNTS: list[tuple[int, str]] = [
     (4, "4 人"),
 ]
 
+SUPPORTED_THEMES: list[tuple[str, str]] = [
+    ("macos_light", "macOS 浅色"),
+    ("macos_dark", "macOS 深色"),
+    ("studio_tape", "磁带工坊"),
+]
+
 
 @dataclass
 class AppConfig:
@@ -46,7 +52,7 @@ class AppConfig:
     use_hf_mirror: bool = True
     hf_mirror_url: str = "https://hf-mirror.com"
     show_timestamps: bool = True
-    theme: str = "light"
+    theme: str = "macos_light"
 
     @classmethod
     def load(cls, path: Path = DEFAULT_CONFIG_PATH) -> "AppConfig":
@@ -62,11 +68,16 @@ class AppConfig:
         defaults = asdict(cls())
         filtered = {k: v for k, v in raw.items() if k in defaults}
         merged = {**defaults, **filtered}
-        # Clamp numeric fields defensively
+        # Clamp numeric fields & normalize legacy theme keys
         try:
             merged["silence_stop_seconds"] = max(5, min(300, int(merged["silence_stop_seconds"])))
         except (TypeError, ValueError):
             merged["silence_stop_seconds"] = 15
+        theme_alias = {"light": "macos_light", "dark": "macos_dark"}
+        raw_theme = str(merged.get("theme", "macos_light"))
+        merged["theme"] = theme_alias.get(raw_theme, raw_theme)
+        if merged["theme"] not in {code for code, _ in SUPPORTED_THEMES}:
+            merged["theme"] = "macos_light"
         return cls(**merged)
 
     def save(self, path: Path = DEFAULT_CONFIG_PATH) -> None:

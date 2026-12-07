@@ -1,4 +1,4 @@
-"""macOS-inspired split-view PySide6 main window for AudioScribe."""
+"""Main PySide6 window supporting independent macOS and Studio Tape (Braun Editorial) UI themes."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ from ..config import (
     SUPPORTED_LANGUAGES,
     SUPPORTED_MODELS,
     SUPPORTED_SPEAKER_COUNTS,
+    SUPPORTED_THEMES,
 )
 from ..controller import AppState, ScribeController
 from ..exporter import (
@@ -44,252 +45,7 @@ from ..text_formatter import format_paragraphs
 from ..transcriber import Segment
 from .level_meter import AudioLevelMeter
 from .mac_widgets import MacToggleSwitch, StatusDot, VoiceMemosRecordButton
-
-# Restrained Apple HIG speaker label text colors (no garish neon boxes)
-SPEAKER_TEXT_COLORS_LIGHT = [
-    "#007AFF",  # Speaker 1: Apple System Blue
-    "#AF52DE",  # Speaker 2: Apple System Purple
-    "#D97706",  # Speaker 3: Warm Amber
-    "#248A3D",  # Speaker 4: Apple System Green
-    "#D70015",  # Speaker 5+: Apple Crimson
-]
-
-SPEAKER_TEXT_COLORS_DARK = [
-    "#0A84FF",  # Speaker 1: Dark Blue
-    "#BF5AF2",  # Speaker 2: Dark Purple
-    "#FF9F0A",  # Speaker 3: Dark Orange
-    "#30D158",  # Speaker 4: Dark Green
-    "#FF453A",  # Speaker 5+: Dark Red
-]
-
-
-def _build_qss(dark: bool) -> str:
-    if dark:
-        p = {
-            "sidebar": "#252527",
-            "canvas": "#1C1C1E",
-            "toolbar": "#2C2C2E",
-            "deck": "#1E1E20",
-            "border": "#38383A",
-            "ctrl_bg": "#323234",
-            "ctrl_hover": "#3E3E42",
-            "ctrl_border": "#48484A",
-            "text": "#F5F5F7",
-            "sub": "#98989D",
-            "muted": "#6E6E73",
-            "accent": "#0A84FF",
-            "drag_bg": "#1A2738",
-            "pill_bg": "#323234",
-            "scroll": "#48484A",
-        }
-    else:
-        p = {
-            "sidebar": "#F5F5F7",
-            "canvas": "#FFFFFF",
-            "toolbar": "#FBFBFD",
-            "deck": "#FFFFFF",
-            "border": "#E5E5EA",
-            "ctrl_bg": "#FFFFFF",
-            "ctrl_hover": "#F2F2F7",
-            "ctrl_border": "#D2D2D7",
-            "text": "#1D1D1F",
-            "sub": "#6E6E73",
-            "muted": "#8E8E93",
-            "accent": "#007AFF",
-            "drag_bg": "#F0F7FF",
-            "pill_bg": "#EFEFF4",
-            "scroll": "#C7C7CC",
-        }
-
-    return f"""
-QMainWindow, QWidget#centralRoot {{
-    background-color: {p['canvas']};
-    color: {p['text']};
-    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
-    font-size: 13px;
-}}
-QLabel {{
-    color: {p['text']};
-    background-color: transparent;
-}}
-QFrame#sidebar {{
-    background-color: {p['sidebar']};
-    border-right: 1px solid {p['border']};
-}}
-QFrame#transportDeck {{
-    background-color: {p['deck']};
-    border: 1px solid {p['border']};
-    border-radius: 10px;
-}}
-QFrame#toolbar {{
-    background-color: {p['toolbar']};
-    border-bottom: 1px solid {p['border']};
-}}
-QFrame#footerBar {{
-    background-color: {p['toolbar']};
-    border-top: 1px solid {p['border']};
-}}
-QFrame.hDivider {{
-    background-color: {p['border']};
-    max-height: 1px;
-    min-height: 1px;
-    border: none;
-}}
-QFrame.vDivider {{
-    background-color: {p['border']};
-    max-width: 1px;
-    min-width: 1px;
-    border: none;
-}}
-QLabel#appTitle {{
-    font-size: 16px;
-    font-weight: 700;
-    color: {p['text']};
-}}
-QLabel#deviceCaption {{
-    font-size: 11px;
-    color: {p['sub']};
-}}
-QLabel#timerLabel {{
-    font-size: 22px;
-    font-weight: 600;
-    color: {p['text']};
-}}
-QLabel.sectionHeader {{
-    font-size: 11px;
-    font-weight: 600;
-    color: {p['muted']};
-}}
-QLabel.settingLabel {{
-    font-size: 12.5px;
-    color: {p['text']};
-}}
-QLabel.mutedText {{
-    font-size: 11.5px;
-    color: {p['sub']};
-}}
-QLabel#docTitle {{
-    font-size: 13.5px;
-    font-weight: 600;
-    color: {p['text']};
-}}
-QLabel#modePill {{
-    font-size: 11px;
-    font-weight: 500;
-    color: {p['sub']};
-    background-color: {p['pill_bg']};
-    padding: 2px 8px;
-    border-radius: 5px;
-}}
-QComboBox, QSpinBox {{
-    background-color: {p['ctrl_bg']};
-    color: {p['text']};
-    border: 1px solid {p['ctrl_border']};
-    border-radius: 6px;
-    padding: 4px 8px;
-    min-height: 20px;
-    font-size: 12.5px;
-}}
-QComboBox:hover, QSpinBox:hover {{
-    border-color: {p['accent']};
-}}
-QComboBox:disabled, QSpinBox:disabled {{
-    color: {p['muted']};
-    background-color: {p['sidebar']};
-}}
-QComboBox::drop-down {{
-    border: none;
-    width: 20px;
-}}
-QComboBox QAbstractItemView {{
-    background-color: {p['ctrl_bg']};
-    color: {p['text']};
-    selection-background-color: {p['accent']};
-    selection-color: #FFFFFF;
-    border: 1px solid {p['ctrl_border']};
-    outline: 0;
-}}
-QPushButton {{
-    background-color: {p['ctrl_bg']};
-    color: {p['text']};
-    border: 1px solid {p['ctrl_border']};
-    border-radius: 6px;
-    padding: 4px 11px;
-    min-height: 20px;
-    font-size: 12.5px;
-    font-weight: 500;
-}}
-QPushButton:hover {{
-    background-color: {p['ctrl_hover']};
-}}
-QPushButton:pressed {{
-    background-color: {p['border']};
-}}
-QPushButton:disabled {{
-    color: {p['muted']};
-    border-color: {p['border']};
-    background-color: transparent;
-}}
-QPushButton:checked {{
-    background-color: {p['accent']};
-    border-color: {p['accent']};
-    color: #FFFFFF;
-}}
-QPushButton#iconBtn {{
-    padding: 2px 6px;
-    min-width: 26px;
-    max-width: 28px;
-}}
-QPushButton#linkBtn {{
-    background-color: transparent;
-    border: none;
-    color: {p['accent']};
-    padding: 2px 4px;
-    font-size: 11.5px;
-}}
-QPushButton#linkBtn:hover {{
-    text-decoration: underline;
-    background-color: transparent;
-}}
-QTextEdit#transcriptView {{
-    background-color: {p['canvas']};
-    color: {p['text']};
-    border: none;
-    padding: 22px 34px;
-    font-size: 14px;
-    selection-background-color: {p['accent']};
-    selection-color: #FFFFFF;
-}}
-QTextEdit#transcriptView[dragOver="true"] {{
-    background-color: {p['drag_bg']};
-    border: 2px dashed {p['accent']};
-    border-radius: 8px;
-}}
-QProgressBar {{
-    background-color: {p['pill_bg']};
-    border: none;
-    border-radius: 2px;
-    max-height: 4px;
-    min-height: 4px;
-}}
-QProgressBar::chunk {{
-    background-color: {p['accent']};
-    border-radius: 2px;
-}}
-QScrollBar:vertical {{
-    background: transparent;
-    width: 8px;
-    margin: 4px 2px 4px 0px;
-}}
-QScrollBar::handle:vertical {{
-    background: {p['scroll']};
-    min-height: 30px;
-    border-radius: 4px;
-}}
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
-    height: 0px;
-}}
-"""
+from .themes import build_stylesheet, get_speaker_color
 
 
 class MainWindow(QMainWindow):
@@ -299,16 +55,16 @@ class MainWindow(QMainWindow):
         self.controller = ScribeController(config, parent=self)
         self._devices: list[AudioDeviceInfo] = []
         self._segments: list[Segment] = []
-        self._dark = config.theme == "dark"
+        self._theme = config.theme or "macos_light"
 
         self.setWindowTitle("AudioScribe")
-        self.resize(1000, 720)
-        self.setMinimumSize(860, 660)
+        self.resize(1020, 720)
+        self.setMinimumSize(880, 660)
         self.setAcceptDrops(True)
 
         self._build_ui()
         self._load_config_into_ui()
-        self._apply_theme(self._dark)
+        self._apply_theme(self._theme)
         self._refresh_devices()
         self._connect_signals()
         self.controller.probe_compute_device_async()
@@ -345,8 +101,8 @@ class MainWindow(QMainWindow):
         # Brand + minimal hardware status dot
         brand_box = QVBoxLayout()
         brand_box.setSpacing(3)
-        app_title = QLabel("AudioScribe")
-        app_title.setObjectName("appTitle")
+        self.app_title = QLabel("AudioScribe")
+        self.app_title.setObjectName("appTitle")
         hw_row = QHBoxLayout()
         hw_row.setSpacing(6)
         hw_row.setContentsMargins(0, 0, 0, 0)
@@ -355,14 +111,14 @@ class MainWindow(QMainWindow):
         self.device_badge.setObjectName("deviceCaption")
         hw_row.addWidget(self.status_dot)
         hw_row.addWidget(self.device_badge, stretch=1)
-        brand_box.addWidget(app_title)
+        brand_box.addWidget(self.app_title)
         brand_box.addLayout(hw_row)
         sb.addLayout(brand_box)
 
-        # Voice Memos-inspired Recorder Transport Deck
+        # Recorder Transport Deck
         deck = QFrame()
         deck.setObjectName("transportDeck")
-        deck.setFixedHeight(118)
+        deck.setFixedHeight(122)
         deck_layout = QVBoxLayout(deck)
         deck_layout.setContentsMargins(14, 12, 14, 10)
         deck_layout.setSpacing(8)
@@ -373,12 +129,13 @@ class MainWindow(QMainWindow):
         self.record_btn.setToolTip("开始 / 停止内录系统声音")
 
         clock_col = QVBoxLayout()
-        clock_col.setSpacing(2)
-        clock_col.setContentsMargins(0, 4, 0, 0)
+        clock_col.setSpacing(3)
+        clock_col.setContentsMargins(0, 2, 0, 0)
         self.timer_label = QLabel("00:00")
         self.timer_label.setObjectName("timerLabel")
-        self.timer_label.setFont(QFont("Consolas", 20, QFont.Weight.DemiBold))
+        self.timer_label.setFont(QFont("Consolas", 19, QFont.Weight.DemiBold))
         self.timer_label.setMinimumHeight(28)
+        self.timer_label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         self.silence_hint_label = QLabel("点击红钮开始内录")
         self.silence_hint_label.setProperty("class", "mutedText")
         clock_col.addWidget(self.timer_label)
@@ -390,16 +147,16 @@ class MainWindow(QMainWindow):
         deck_layout.addLayout(top_transport)
 
         self.level_meter = AudioLevelMeter()
-        self.level_meter.setFixedHeight(32)
+        self.level_meter.setFixedHeight(34)
         deck_layout.addWidget(self.level_meter)
         sb.addWidget(deck)
 
         sb.addWidget(self._make_h_divider())
 
         # Section 1: Input & Model
-        sec1 = QLabel("采集与模型")
-        sec1.setProperty("class", "sectionHeader")
-        sb.addWidget(sec1)
+        self.sec1_label = QLabel("采集与模型")
+        self.sec1_label.setProperty("class", "sectionHeader")
+        sb.addWidget(self.sec1_label)
 
         dev_hdr = QHBoxLayout()
         dev_hdr.setSpacing(6)
@@ -439,10 +196,10 @@ class MainWindow(QMainWindow):
 
         sb.addWidget(self._make_h_divider())
 
-        # Section 2: Recognition Switches (macOS Inspector style)
-        sec2 = QLabel("识别选项")
-        sec2.setProperty("class", "sectionHeader")
-        sb.addWidget(sec2)
+        # Section 2: Recognition Switches
+        self.sec2_label = QLabel("识别选项")
+        self.sec2_label.setProperty("class", "sectionHeader")
+        sb.addWidget(self.sec2_label)
 
         self.auto_refine_switch = MacToggleSwitch()
         sb.addLayout(self._make_switch_row("录完高精度精校", self.auto_refine_switch))
@@ -506,7 +263,7 @@ class MainWindow(QMainWindow):
         ws.setContentsMargins(0, 0, 0, 0)
         ws.setSpacing(0)
 
-        # macOS Unified Top Toolbar
+        # Unified Top Toolbar
         toolbar = QFrame()
         toolbar.setObjectName("toolbar")
         toolbar.setFixedHeight(50)
@@ -514,8 +271,8 @@ class MainWindow(QMainWindow):
         tb.setContentsMargins(20, 0, 16, 0)
         tb.setSpacing(8)
 
-        doc_title = QLabel("转写文稿")
-        doc_title.setObjectName("docTitle")
+        self.doc_title = QLabel("转写文稿")
+        self.doc_title.setObjectName("docTitle")
         self.mode_badge = QLabel("就绪")
         self.mode_badge.setObjectName("modePill")
         self.mode_badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -524,7 +281,7 @@ class MainWindow(QMainWindow):
         self.refine_bar.setRange(0, 100)
         self.refine_bar.setValue(0)
         self.refine_bar.setTextVisible(False)
-        self.refine_bar.setFixedWidth(110)
+        self.refine_bar.setFixedWidth(100)
         self.refine_bar.setVisible(False)
 
         self.import_file_btn = QPushButton("导入文件")
@@ -538,10 +295,13 @@ class MainWindow(QMainWindow):
         self.show_ts_btn.setCheckable(True)
         self.show_ts_btn.setToolTip("在文稿中显示或隐藏时间戳")
 
-        self.theme_btn = QPushButton("深色")
-        self.theme_btn.setToolTip("切换 macOS 浅色 / 深色外观")
+        self.theme_combo = QComboBox()
+        for code, label in SUPPORTED_THEMES:
+            self.theme_combo.addItem(label, code)
+        self.theme_combo.setMinimumWidth(104)
+        self.theme_combo.setToolTip("实时切换独立 UI 风格（仿 macOS / 原创磁带工坊）")
 
-        tb.addWidget(doc_title)
+        tb.addWidget(self.doc_title)
         tb.addWidget(self.mode_badge)
         tb.addWidget(self.refine_bar)
         tb.addStretch(1)
@@ -553,7 +313,7 @@ class MainWindow(QMainWindow):
         tb.addWidget(self._make_v_divider())
         tb.addSpacing(2)
         tb.addWidget(self.show_ts_btn)
-        tb.addWidget(self.theme_btn)
+        tb.addWidget(self.theme_combo)
         ws.addWidget(toolbar)
 
         # Spacious Editorial Transcript Canvas
@@ -599,10 +359,15 @@ class MainWindow(QMainWindow):
         self.footer_status.setText(message)
         self.footer_status.setToolTip(message)
 
-    def _apply_theme(self, dark: bool) -> None:
-        self._dark = dark
-        self.setStyleSheet(_build_qss(dark))
-        self.theme_btn.setText("浅色" if dark else "深色")
+    def _apply_theme(self, theme: str) -> None:
+        self._theme = theme
+        self.setStyleSheet(build_stylesheet(theme))
+
+        is_studio = theme == "studio_tape"
+        self.app_title.setText("AUDIOSCRIBE // 01" if is_studio else "AudioScribe")
+        self.doc_title.setText("TRANSCRIPT" if is_studio else "转写文稿")
+        self.sec1_label.setText("01 / 采集与模型" if is_studio else "采集与模型")
+        self.sec2_label.setText("02 / 识别选项" if is_studio else "识别选项")
 
         for sw in (
             self.auto_refine_switch,
@@ -610,14 +375,15 @@ class MainWindow(QMainWindow):
             self.auto_stop_switch,
             self.mirror_switch,
         ):
-            sw.set_dark_mode(dark)
-        self.record_btn.set_dark_mode(dark)
-        self.level_meter.set_dark_mode(dark)
+            sw.set_style_mode(theme)
+        self.record_btn.set_style_mode(theme)
+        self.level_meter.set_style_mode(theme)
         self._rerender_transcript(scroll_to_bottom=False)
 
-    def _on_toggle_theme(self) -> None:
-        self._apply_theme(not self._dark)
-        self.config.theme = "dark" if self._dark else "light"
+    def _on_theme_changed(self) -> None:
+        theme = str(self.theme_combo.currentData() or "macos_light")
+        self._apply_theme(theme)
+        self.config.theme = theme
         self.config.save()
 
     def _connect_signals(self) -> None:
@@ -628,7 +394,7 @@ class MainWindow(QMainWindow):
         self.refine_btn.clicked.connect(self._on_refine_clicked)
         self.open_dir_btn.clicked.connect(self._on_open_output_dir)
         self.choose_dir_btn.clicked.connect(self._on_choose_output_dir)
-        self.theme_btn.clicked.connect(self._on_toggle_theme)
+        self.theme_combo.currentIndexChanged.connect(self._on_theme_changed)
 
         self.show_ts_btn.toggled.connect(self._rerender_transcript)
         self.auto_stop_switch.toggled.connect(self.silence_spin.setEnabled)
@@ -661,6 +427,7 @@ class MainWindow(QMainWindow):
     def _load_config_into_ui(self) -> None:
         self._set_combo_by_data(self.lang_combo, self.config.language)
         self._set_combo_by_data(self.model_combo, self.config.model_size)
+        self._set_combo_by_data(self.theme_combo, self.config.theme)
         self.mirror_switch.setChecked(self.config.use_hf_mirror)
         self.auto_refine_switch.setChecked(self.config.auto_refine_on_stop)
         self.diarize_switch.setChecked(self.config.enable_diarization)
@@ -692,7 +459,7 @@ class MainWindow(QMainWindow):
         self.config.auto_stop_on_silence = self.auto_stop_switch.isChecked()
         self.config.silence_stop_seconds = int(self.silence_spin.value())
         self.config.show_timestamps = self.show_ts_btn.isChecked()
-        self.config.theme = "dark" if self._dark else "light"
+        self.config.theme = self._theme
         self.config.save()
 
     def _update_output_dir_label(self) -> None:
@@ -720,7 +487,8 @@ class MainWindow(QMainWindow):
         short = label.replace("GPU: ", "").replace(" (CUDA float16)", " · CUDA")
         self.device_badge.setText(short)
         self.device_badge.setToolTip(label)
-        self.status_dot.set_color("#34C759" if is_gpu else "#FF9500")
+        ready_color = "#2F6F4E" if self._theme == "studio_tape" else "#34C759"
+        self.status_dot.set_color(ready_color if is_gpu else "#FF9500")
 
     def _on_record_clicked(self) -> None:
         state = self.controller.state
@@ -768,7 +536,7 @@ class MainWindow(QMainWindow):
             self.record_btn.set_recording(True)
             self.record_btn.setEnabled(True)
             self.level_meter.set_recording(True)
-            self.status_dot.set_color("#FF3B30")
+            self.status_dot.set_color("#E84A27" if self._theme == "studio_tape" else "#FF3B30")
             self.mode_badge.setText("正在录制")
             self.refine_bar.setVisible(False)
         elif is_loading:
@@ -795,7 +563,7 @@ class MainWindow(QMainWindow):
             self.refine_bar.setVisible(False)
             self.silence_hint_label.setText("点击红钮开始内录")
             if self.device_badge.text().endswith("CUDA"):
-                self.status_dot.set_color("#34C759")
+                self.status_dot.set_color("#2F6F4E" if self._theme == "studio_tape" else "#34C759")
 
         has_export = (
             self.controller.last_export is not None
@@ -813,15 +581,6 @@ class MainWindow(QMainWindow):
             )
         else:
             self.silence_hint_label.setText("正在采集语音")
-
-    def _speaker_color(self, speaker: str) -> str:
-        palette = SPEAKER_TEXT_COLORS_DARK if self._dark else SPEAKER_TEXT_COLORS_LIGHT
-        parts = speaker.split()
-        try:
-            idx = max(0, int(parts[-1]) - 1)
-        except (ValueError, IndexError):
-            idx = 0
-        return palette[idx % len(palette)]
 
     def _build_copyable_text(self) -> str:
         paragraphs = format_paragraphs(self._segments)
@@ -857,41 +616,88 @@ class MainWindow(QMainWindow):
             return
 
         show_ts = self.show_ts_btn.isChecked()
-        body_color = "#F5F5F7" if self._dark else "#1D1D1F"
-        ts_color = "#8E8E93"
+        is_studio = self._theme == "studio_tape"
+        is_dark = self._theme == "macos_dark"
+
+        body_color = "#F5F5F7" if is_dark else ("#1C1B18" if is_studio else "#1D1D1F")
+        ts_color = "#7D766B" if is_studio else "#8E8E93"
+        rule_color = "#E6E0D4"
 
         html_blocks: list[str] = []
-        for para in paragraphs:
+        for idx, para in enumerate(paragraphs):
             body = html.escape(para.text)
             ts = html.escape(format_mmss(para.start))
-            if para.speaker:
-                # Editorial Apple Podcasts / MacWhisper turn header above body text
-                spk_color = self._speaker_color(para.speaker)
-                spk = html.escape(para.speaker)
-                ts_html = (
-                    f'&nbsp;&nbsp;<span style="color:{ts_color}; font-family:Consolas,monospace; '
-                    f'font-size:11px; font-weight:400;">{ts}</span>'
-                    if show_ts
-                    else ""
-                )
-                html_blocks.append(
-                    f'<p style="margin:0 0 3px 0; line-height:130%;">'
-                    f'<span style="color:{spk_color}; font-size:12px; font-weight:700;">'
-                    f"{spk}</span>{ts_html}</p>"
-                    f'<p style="margin:0 0 18px 0; line-height:175%; color:{body_color};">'
-                    f"{body}</p>"
-                )
+
+            if is_studio:
+                # Print Magazine / Interview Script layout on archival paper
+                if para.speaker:
+                    spk_color = get_speaker_color(self._theme, para.speaker)
+                    parts = para.speaker.split()
+                    spk_tag = (
+                        f"SPEAKER {int(parts[-1]):02d}"
+                        if len(parts) == 2 and parts[-1].isdigit()
+                        else para.speaker.upper()
+                    )
+                    meta_ts = f" &middot; {ts}" if show_ts else ""
+                    sep = (
+                        f'<p style="margin:0 0 12px 0; border-top:1px solid {rule_color}; '
+                        f'font-size:1px; line-height:1px;">&nbsp;</p>'
+                        if idx > 0
+                        else ""
+                    )
+                    html_blocks.append(
+                        f"{sep}"
+                        f'<p style="margin:0 0 4px 0; line-height:130%;">'
+                        f'<span style="color:{spk_color}; font-family:Consolas,monospace; '
+                        f'font-size:11.5px; font-weight:700; letter-spacing:0.6px;">'
+                        f"{html.escape(spk_tag)}</span>"
+                        f'<span style="color:{ts_color}; font-family:Consolas,monospace; '
+                        f'font-size:11px;">{meta_ts}</span></p>'
+                        f'<p style="margin:0 0 16px 0; line-height:180%; color:{body_color}; '
+                        f'font-family:Georgia, \'Microsoft YaHei UI\', serif; font-size:15px;">'
+                        f"{body}</p>"
+                    )
+                else:
+                    prefix = (
+                        f'<span style="color:{ts_color}; font-family:Consolas,monospace; '
+                        f'font-size:11px;">[{ts}]</span>&nbsp;&nbsp;'
+                        if show_ts
+                        else ""
+                    )
+                    html_blocks.append(
+                        f'<p style="margin:0 0 14px 0; line-height:180%; color:{body_color}; '
+                        f'font-family:Georgia, \'Microsoft YaHei UI\', serif; font-size:15px;">'
+                        f"{prefix}{body}</p>"
+                    )
             else:
-                prefix = (
-                    f'<span style="color:{ts_color}; font-family:Consolas,monospace; '
-                    f'font-size:11.5px;">{ts}</span>&nbsp;&nbsp;&nbsp;'
-                    if show_ts
-                    else ""
-                )
-                html_blocks.append(
-                    f'<p style="margin:0 0 14px 0; line-height:175%; color:{body_color};">'
-                    f"{prefix}{body}</p>"
-                )
+                # Apple Podcasts / MacWhisper clean sans-serif layout
+                if para.speaker:
+                    spk_color = get_speaker_color(self._theme, para.speaker)
+                    spk = html.escape(para.speaker)
+                    ts_html = (
+                        f'&nbsp;&nbsp;<span style="color:{ts_color}; font-family:Consolas,monospace; '
+                        f'font-size:11px; font-weight:400;">{ts}</span>'
+                        if show_ts
+                        else ""
+                    )
+                    html_blocks.append(
+                        f'<p style="margin:0 0 3px 0; line-height:130%;">'
+                        f'<span style="color:{spk_color}; font-size:12px; font-weight:700;">'
+                        f"{spk}</span>{ts_html}</p>"
+                        f'<p style="margin:0 0 18px 0; line-height:175%; color:{body_color};">'
+                        f"{body}</p>"
+                    )
+                else:
+                    prefix = (
+                        f'<span style="color:{ts_color}; font-family:Consolas,monospace; '
+                        f'font-size:11.5px;">{ts}</span>&nbsp;&nbsp;&nbsp;'
+                        if show_ts
+                        else ""
+                    )
+                    html_blocks.append(
+                        f'<p style="margin:0 0 14px 0; line-height:175%; color:{body_color};">'
+                        f"{prefix}{body}</p>"
+                    )
 
         self.transcript_view.setHtml("".join(html_blocks))
         if scroll_to_bottom:
